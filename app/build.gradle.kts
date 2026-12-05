@@ -21,8 +21,8 @@ android {
         applicationId = "com.elcesarmaat.lockart"
         minSdk = 31
         targetSdk = 37
-        versionCode = 19
-        versionName = "4.8"
+        versionCode = 20
+        versionName = "4.9"
         // Solo el Pixel (arm64): DexKit trae una librería nativa por ABI.
         ndk { abiFilters += "arm64-v8a" }
     }

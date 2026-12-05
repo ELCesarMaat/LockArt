@@ -42,6 +42,8 @@
     <string name="aod_toggle_hint">A subtle moon above the lyrics to turn ambient display lyrics on or off instantly</string>
     <string name="lyrics_title">Spotify lyrics</string>
     <string name="lyrics_hint">Synced word by word on the lock screen</string>
+    <string name="lines_title">Visible lines</string>
+    <string name="lines_hint">The current line plus the ones coming up</string>
     <string name="anim_title">Line change animation</string>
     <string name="anim_hint">The preview uses the same drawing as the lock screen</string>
     <string name="anim_scroll">Scroll</string>
@@ -62,6 +64,15 @@
     <string name="scope_hint">LSPosed will ask permission to load the module in Spotify; then close and reopen Spotify</string>
     <string name="scope_approved">Done: close and reopen Spotify to load the lyrics</string>
     <string name="scope_failed">LSPosed rejected the request: %1$s</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_title">Version %1$s is available</string>
+    <string name="update_body">Tap to open the release on GitHub</string>
+    <string name="update_card_body">You have %1$s. Download the APK from the release and install it over this one.</string>
+    <string name="update_open">View release</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="check_updates_hint">Version %1$s · checked daily on GitHub</string>
+    <string name="up_to_date">You have the latest version</string>
+    <string name="update_failed">Couldn’t reach GitHub</string>
     <string name="credits_title">Credits</string>
     <string name="credits_body">Spotify lyrics adapted from the spotify-music provider of LyricProvider (tomakino, Apache-2.0), with ideas from SuperLyric (HChenX). Class lookup with DexKit (LuckyPray, LGPL-3.0 / Apache-2.0). The lyrics come from Spotify and are used with your own session, only on your phone.</string>
     <string name="no_root">This app has no root: grant it in KernelSU or restart the phone.</string>
@@ -73,5 +84,8 @@
         <item>the next one slowly rises</item>
         <item>and the last one fades away</item>
         <item>so you never lose your place</item>
+        <item>more lines can wait below</item>
+        <item>each one a little dimmer</item>
+        <item>until their turn comes around</item>
     </string-array>
 </resources>

@@ -17,9 +17,12 @@ import android.view.animation.PathInterpolator;
  * Letra sincronizada en el bloqueo, dibujada a mano (sin TextViews) para rellenar la línea actual palabra por
  * palabra: lo no cantado va atenuado y lo cantado a color completo, interpolando dentro de la palabra.
  *
+ * Se ven de MIN_LINES a MAX_LINES líneas (setLines): la actual y, debajo, las siguientes, cada una más atenuada.
+ *
  * Al cambiar de línea hay cuatro animaciones (ANIM_*). La de serie, «Subir», mueve todo como una lista: la línea que
- * termina sube y se desvanece, y la siguiente, que ya se veía atenuada debajo, sube a su sitio creciendo y
- * aclarándose, así la vista no pierde el hilo. Los saltos (adelantar o retroceder) usan fundido.
+ * termina sube y se desvanece, y las siguientes, que ya se veían atenuadas debajo, suben un puesto (la primera a su
+ * sitio de actual, creciendo y aclarándose), así la vista no pierde el hilo. Los saltos (adelantar o retroceder)
+ * usan fundido.
  *
  * Solo se redibuja en cada fotograma mientras suena; con el bloqueo oculto (alfa 0) el bucle se detiene solo, y en
  * pantalla ambiente solo se redibuja al cambiar de línea y sin animación.
@@ -41,8 +44,14 @@ final class LyricsView extends View {
 
     /** Parte superior de la franja en el bloqueo, como fracción del alto de la pantalla. */
     static final float BAND_TOP = 0.565f;
+    static final int MIN_LINES = 1;
+    static final int MAX_LINES = 5;
+    /** Líneas visibles de serie: la actual y la siguiente. */
+    static final int DEFAULT_LINES = 2;
     private static final float DIM = 0.42f;
     private static final float NEXT = 0.38f;
+    /** Cada línea siguiente, más abajo, con este factor de la opacidad de la anterior. */
+    private static final float NEXT_FADE = 0.8f;
     private static final float CURRENT_SP = 25f;
     private static final float NEXT_SP = 18f;
     /** Tras la última línea se deja de mostrar la letra pasado este margen. */
@@ -58,7 +67,9 @@ final class LyricsView extends View {
     private int index = -2;
     private int layoutWidth;
     private StaticLayout currentLayout;
-    private StaticLayout nextLayout;
+    /** Las siguientes, de arriba abajo; puede tener menos de lines - 1 al final de la canción. */
+    private StaticLayout[] nextLayouts = new StaticLayout[0];
+    private int lines = DEFAULT_LINES;
     /** La línea que acaba de terminar, para la animación de salida. */
     private StaticLayout previousLayout;
     /** El cambio de línea en curso es un avance de una línea (no un salto). */
@@ -98,6 +109,14 @@ final class LyricsView extends View {
         animation = mode;
     }
 
+    /** Cuántas líneas se ven: la actual y n - 1 siguientes. */
+    void setLines(int n) {
+        n = Math.max(MIN_LINES, Math.min(MAX_LINES, n));
+        if (n == lines) return;
+        lines = n;
+        resetLayouts();
+    }
+
     /** Para la vista previa de la app: dónde empieza la franja dentro de la vista. */
     void setBandTop(float fraction) {
         bandTop = fraction;
@@ -116,7 +135,7 @@ final class LyricsView extends View {
     private void resetLayouts() {
         index = -2;
         currentLayout = null;
-        nextLayout = null;
+        nextLayouts = new StaticLayout[0];
         previousLayout = null;
         enter.cancel();
         invalidate();
@@ -192,18 +211,20 @@ final class LyricsView extends View {
         return 10 * dp;
     }
 
-    /** Sin animación: línea actual y, debajo, la siguiente atenuada. */
+    /** Sin animación: línea actual y, debajo, las siguientes atenuadas. */
     private void drawStill(Canvas canvas, Lyrics l, int i, long pos) {
         if (currentLayout != null) {
             drawSung(canvas, l, i, pos, l.hasWords(i) ? DIM : 1f, 1f);
             canvas.translate(0, currentLayout.getHeight() + gap());
         }
-        drawNext(canvas, currentLayout == null ? DIM : NEXT);
+        drawNexts(canvas, 1f);
     }
 
     /**
      * «Subir»: todo se mueve hacia arriba lo que medía la línea saliente. La entrante parte de donde estaba como
-     * «siguiente» (tamaño y opacidad de siguiente) y llega a su sitio como línea actual.
+     * «siguiente» (tamaño y opacidad de siguiente) y llega a su sitio como línea actual; cada siguiente sube un
+     * puesto aclarándose, y solo la última, que no se veía, asoma desde abajo. Con una sola línea visible la
+     * entrante no se veía antes, así que aparece desde transparente.
      */
     private void drawScroll(Canvas canvas, Lyrics l, int i, long pos, int w, float t) {
         float up = previousLayout.getHeight() + gap();
@@ -221,13 +242,22 @@ final class LyricsView extends View {
             canvas.save();
             canvas.scale(s, s, w / 2f, 0f);
             float base = l.hasWords(i) ? DIM : 1f;
-            drawSung(canvas, l, i, pos, NEXT + (base - NEXT) * t, t);
+            float from0 = lines > 1 ? NEXT : 0f;
+            drawSung(canvas, l, i, pos, from0 + (base - from0) * t, t);
             canvas.restore();
             canvas.translate(0, currentLayout.getHeight() * s + gap());
         }
-        // La nueva siguiente asoma desde abajo.
-        canvas.translate(0, up * 0.5f * (1f - t));
-        drawNext(canvas, NEXT * t);
+        int shown = lines - 1;
+        for (int j = 0; j < nextLayouts.length; j++) {
+            if (j == shown - 1) {
+                // La nueva última asoma desde abajo.
+                canvas.translate(0, up * 0.5f * (1f - t));
+                drawLine(canvas, nextLayouts[j], nextAlpha(j) * t);
+            } else {
+                drawLine(canvas, nextLayouts[j], nextAlpha(j + 1) + (nextAlpha(j) - nextAlpha(j + 1)) * t);
+            }
+            canvas.translate(0, nextLayouts[j].getHeight() + gap());
+        }
         canvas.restore();
     }
 
@@ -242,7 +272,7 @@ final class LyricsView extends View {
             drawSung(canvas, l, i, pos, (l.hasWords(i) ? DIM : 1f) * t, t);
             canvas.translate(0, currentLayout.getHeight() + gap());
         }
-        drawNext(canvas, (currentLayout == null ? DIM : NEXT) * t);
+        drawNexts(canvas, t);
     }
 
     /** «Zoom»: la saliente se agranda y se apaga; la entrante crece desde un poco más pequeña. */
@@ -263,13 +293,28 @@ final class LyricsView extends View {
             canvas.restore();
             canvas.translate(0, currentLayout.getHeight() + gap());
         }
-        drawNext(canvas, (currentLayout == null ? DIM : NEXT) * t);
+        drawNexts(canvas, t);
     }
 
-    private void drawNext(Canvas canvas, float alpha) {
-        if (nextLayout == null) return;
+    /** Las siguientes, una debajo de otra, con su opacidad por puesto multiplicada por alpha. */
+    private void drawNexts(Canvas canvas, float alpha) {
+        canvas.save();
+        for (int j = 0; j < nextLayouts.length; j++) {
+            drawLine(canvas, nextLayouts[j], nextAlpha(j) * alpha);
+            canvas.translate(0, nextLayouts[j].getHeight() + gap());
+        }
+        canvas.restore();
+    }
+
+    /** Opacidad de la siguiente en el puesto j; sin línea actual (antes de empezar) la primera va como DIM. */
+    private float nextAlpha(int j) {
+        if (currentLayout == null) return j == 0 ? DIM : NEXT * (float) Math.pow(NEXT_FADE, j - 1);
+        return NEXT * (float) Math.pow(NEXT_FADE, j);
+    }
+
+    private void drawLine(Canvas canvas, StaticLayout layout, float alpha) {
         next.setColor(withAlpha(color, alpha));
-        nextLayout.draw(canvas);
+        layout.draw(canvas);
     }
 
     /**
@@ -313,8 +358,12 @@ final class LyricsView extends View {
         index = i;
         layoutWidth = w;
         currentLayout = i >= 0 ? build(l.text[i], current, w, 3) : null;
-        int n = i == -3 ? -1 : i + 1;
-        nextLayout = n >= 0 && n < l.size() ? build(l.text[n], next, w, 1) : null;
+        // Antes de la primera línea se ve al menos la que viene, aunque solo se muestre una.
+        int first = i == -3 ? l.size() : i + 1;
+        int count = Math.max(0, Math.min(currentLayout == null ? Math.max(1, lines - 1) : lines - 1,
+                l.size() - first));
+        nextLayouts = new StaticLayout[count];
+        for (int j = 0; j < count; j++) nextLayouts[j] = build(l.text[first + j], next, w, 1);
         enter.cancel();
         // En pantalla ambiente no se anima: allí solo se redibuja al cambiar de línea.
         if (animate && animation != ANIM_NONE && ambient < 0.5f) {

@@ -1,5 +1,6 @@
 package com.elcesarmaat.lockart
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -37,6 +38,7 @@ data class Settings(
     val aodLyrics: Boolean = false,
     val aodToggle: Boolean = true,
     val lyricsAnim: Int = LyricsView.ANIM_SCROLL,
+    val lyricsLines: Int = LyricsView.DEFAULT_LINES,
 ) {
     fun into(c: Config) {
         c.enabled = enabled
@@ -49,10 +51,11 @@ data class Settings(
         c.aodLyrics = aodLyrics
         c.aodToggle = aodToggle
         c.lyricsAnim = lyricsAnim
+        c.lyricsLines = lyricsLines
     }
 
     companion object {
-        fun from(c: Config) = Settings(c.enabled, c.blur, c.dim, c.autoVeil, c.keepPaused, c.lyrics, c.musicMode, c.aodLyrics, c.aodToggle, c.lyricsAnim)
+        fun from(c: Config) = Settings(c.enabled, c.blur, c.dim, c.autoVeil, c.keepPaused, c.lyrics, c.musicMode, c.aodLyrics, c.aodToggle, c.lyricsAnim, c.lyricsLines)
     }
 }
 
@@ -85,6 +88,8 @@ class MainActivity : ComponentActivity() {
     private var framework by mutableStateOf<String?>(null)
     /** null = sin servicio de LSPosed; si es false, la app ofrece pedir el ámbito de Spotify. */
     private var spotifyScoped by mutableStateOf<Boolean?>(null)
+    /** Versión más nueva publicada en GitHub, si la hay. */
+    private var update by mutableStateOf<Release?>(null)
 
     private val noAnswer = Runnable { link = Link.Off }
     private val sendPing = Runnable { sendPing() }
@@ -107,6 +112,11 @@ class MainActivity : ComponentActivity() {
                 service?.let(::pushRemote)
             }
         }
+        update = Updates.cached(this)
+        Updates.schedule(this)
+        lifecycleScope.launch { update = Updates.check(this@MainActivity) }
+        askNotificationsOnce()
+        val version = Updates.installed(this)
         setContent {
             LockArtTheme {
                 SettingsScreen(
@@ -115,6 +125,10 @@ class MainActivity : ComponentActivity() {
                     playing = playing,
                     framework = framework,
                     spotifyScoped = spotifyScoped,
+                    version = version,
+                    update = update,
+                    onOpenUpdate = { Updates.open(this, update) },
+                    onCheckUpdates = ::checkUpdates,
                     onRequestSpotify = ::requestSpotifyScope,
                     onChange = ::update,
                     onRestart = ::restartSystemUi,
@@ -193,6 +207,21 @@ class MainActivity : ComponentActivity() {
         }.onFailure { Log.w("LockArt", "No se pudo pedir el ámbito de Spotify", it) }
     }
 
+    /** null si GitHub no respondió; si no, si hay una versión más nueva (y la deja en [update]). */
+    private suspend fun checkUpdates(): Boolean? {
+        val latest = Updates.fetchLatest() ?: return null
+        update = Updates.remember(this, latest)
+        return update != null
+    }
+
+    /** El aviso diario de actualizaciones necesita permiso de notificaciones; se pide una sola vez. */
+    private fun askNotificationsOnce() {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        if (prefs.getBoolean(ASKED_NOTIFICATIONS, false)) return
+        prefs.edit().putBoolean(ASKED_NOTIFICATIONS, true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+    }
+
     private suspend fun restartSystemUi(): Boolean {
         val ok = withContext(Dispatchers.IO) {
             runCatching {
@@ -215,5 +244,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val ANSWER_TIMEOUT_MS = 1500L
         const val RESTART_WAIT_MS = 5000L
+        const val ASKED_NOTIFICATIONS = "asked_notifications"
     }
 }

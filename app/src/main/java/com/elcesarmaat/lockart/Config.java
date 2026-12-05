@@ -31,6 +31,7 @@ public final class Config {
     static final String K_AOD_LYRICS = "aod_lyrics";
     static final String K_AOD_TOGGLE = "aod_toggle";
     static final String K_LYRICS_ANIM = "lyrics_anim";
+    static final String K_LYRICS_LINES = "lyrics_lines";
     /** SystemUI -> app: el interruptor del bloqueo cambió «Letras en pantalla ambiente»; la app lo guarda. */
     static final String ACTION_SET_AOD_LYRICS = PKG + ".SET_AOD_LYRICS";
 
@@ -56,6 +57,8 @@ public final class Config {
     boolean aodToggle = true;
     /** Animación al cambiar de línea: LyricsView.ANIM_SCROLL (de serie), ANIM_FADE, ANIM_ZOOM o ANIM_NONE. */
     int lyricsAnim = LyricsView.ANIM_SCROLL;
+    /** Líneas de letra visibles: la actual y las siguientes (LyricsView.MIN_LINES..MAX_LINES). */
+    int lyricsLines = LyricsView.DEFAULT_LINES;
 
     void load(SharedPreferences p) {
         enabled = p.getBoolean(K_ENABLED, enabled);
@@ -68,6 +71,7 @@ public final class Config {
         aodLyrics = p.getBoolean(K_AOD_LYRICS, aodLyrics);
         aodToggle = p.getBoolean(K_AOD_TOGGLE, aodToggle);
         lyricsAnim = clamp(p.getInt(K_LYRICS_ANIM, lyricsAnim), LyricsView.ANIM_SCROLL, LyricsView.ANIM_NONE);
+        lyricsLines = clamp(p.getInt(K_LYRICS_LINES, lyricsLines), LyricsView.MIN_LINES, LyricsView.MAX_LINES);
     }
 
     void save(SharedPreferences p) {
@@ -82,6 +86,7 @@ public final class Config {
                 .putBoolean(K_AOD_LYRICS, aodLyrics)
                 .putBoolean(K_AOD_TOGGLE, aodToggle)
                 .putInt(K_LYRICS_ANIM, lyricsAnim)
+                .putInt(K_LYRICS_LINES, lyricsLines)
                 .apply();
     }
 

@@ -7,6 +7,11 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="com.elcesarmaat.lockart.permission.CONFIG" />
 
+    <!-- Buscar actualizaciones en GitHub una vez al día y avisar con una notificación. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Para mostrar el nombre de la app que suena. -->
     <queries>
         <intent>
@@ -44,5 +49,9 @@
                 <action android:name="com.elcesarmaat.lockart.SET_AOD_LYRICS" />
             </intent-filter>
         </receiver>
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

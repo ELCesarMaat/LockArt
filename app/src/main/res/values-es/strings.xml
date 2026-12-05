@@ -41,6 +41,8 @@
     <string name="aod_toggle_hint">Una luna discreta encima de las letras para activar o quitar las letras en pantalla ambiente al momento</string>
     <string name="lyrics_title">Letras de Spotify</string>
     <string name="lyrics_hint">Sincronizadas palabra por palabra en la pantalla de bloqueo</string>
+    <string name="lines_title">Líneas visibles</string>
+    <string name="lines_hint">La actual y las que vienen después</string>
     <string name="anim_title">Animación al cambiar de línea</string>
     <string name="anim_hint">La vista previa usa el mismo dibujo que el bloqueo</string>
     <string name="anim_scroll">Subir</string>
@@ -61,6 +63,15 @@
     <string name="scope_hint">LSPosed te pedirá permiso para cargar el módulo en Spotify; después cierra y abre Spotify</string>
     <string name="scope_approved">Listo: cierra y vuelve a abrir Spotify para cargar las letras</string>
     <string name="scope_failed">LSPosed no aceptó la petición: %1$s</string>
+    <string name="update_channel">Actualizaciones</string>
+    <string name="update_title">Ya está disponible la versión %1$s</string>
+    <string name="update_body">Toca para abrir el release en GitHub</string>
+    <string name="update_card_body">Tienes la %1$s. Descarga el APK del release e instálalo encima de esta.</string>
+    <string name="update_open">Ver release</string>
+    <string name="check_updates">Buscar actualizaciones</string>
+    <string name="check_updates_hint">Versión %1$s · se revisa a diario en GitHub</string>
+    <string name="up_to_date">Tienes la última versión</string>
+    <string name="update_failed">No se pudo conectar con GitHub</string>
     <string name="credits_title">Créditos</string>
     <string name="credits_body">Letras de Spotify adaptadas del proveedor spotify-music de LyricProvider (tomakino, Apache-2.0), con ideas de SuperLyric (HChenX). Búsqueda de clases con DexKit (LuckyPray, LGPL-3.0 / Apache-2.0). Las letras vienen de Spotify y se usan con tu propia sesión, solo en tu teléfono.</string>
     <string name="no_root">Esta app no tiene root: concédelo en KernelSU o reinicia el teléfono.</string>
@@ -72,5 +83,8 @@
         <item>la siguiente sube despacio</item>
         <item>y la anterior se despide</item>
         <item>para no perder el hilo</item>
+        <item>abajo esperan las demás</item>
+        <item>cada una un poco más tenue</item>
+        <item>hasta que les llega el turno</item>
     </string-array>
 </resources>

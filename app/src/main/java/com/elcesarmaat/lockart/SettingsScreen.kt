@@ -37,12 +37,15 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -113,6 +116,10 @@ fun SettingsScreen(
     playing: NowPlaying,
     framework: String?,
     spotifyScoped: Boolean?,
+    version: String,
+    update: Release?,
+    onOpenUpdate: () -> Unit,
+    onCheckUpdates: suspend () -> Boolean?,
     onRequestSpotify: () -> Unit,
     onChange: (Settings) -> Unit,
     onRestart: suspend () -> Boolean,
@@ -124,6 +131,18 @@ fun SettingsScreen(
     val noRootText = stringResource(R.string.no_root)
     val restart: () -> Unit = {
         scope.launch { snackbar.showSnackbar(if (onRestart()) restartingText else noRootText) }
+    }
+    val upToDateText = stringResource(R.string.up_to_date)
+    val updateFailedText = stringResource(R.string.update_failed)
+    val checkUpdates: () -> Unit = {
+        scope.launch {
+            // Si hay una versión nueva aparece la tarjeta de arriba; solo se avisa cuando no la hay o falla.
+            when (onCheckUpdates()) {
+                null -> snackbar.showSnackbar(updateFailedText)
+                false -> snackbar.showSnackbar(upToDateText)
+                true -> Unit
+            }
+        }
     }
     val background = MaterialTheme.colorScheme.surfaceContainer
 
@@ -151,6 +170,7 @@ fun SettingsScreen(
                 bottom = padding.calculateBottomPadding() + 32.dp,
             ),
         ) {
+            if (update != null) item { UpdateCard(update, version, onOpenUpdate) }
             item { StatusCard(link, framework, restart) }
             item { LockPreview(settings, link, playing) }
             item {
@@ -220,7 +240,12 @@ fun SettingsScreen(
                         )
                     }) else emptyArray()),
                     {
-                        AnimationItem(settings.lyricsAnim, settings.lyrics) { onChange(settings.copy(lyricsAnim = it)) }
+                        LinesItem(settings.lyricsLines, settings.lyrics) { onChange(settings.copy(lyricsLines = it)) }
+                    },
+                    {
+                        AnimationItem(settings.lyricsAnim, settings.lyricsLines, settings.lyrics) {
+                            onChange(settings.copy(lyricsAnim = it))
+                        }
                     },
                 )
             }
@@ -253,9 +278,48 @@ fun SettingsScreen(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
                     },
+                    {
+                        ListItem(
+                            modifier = Modifier.clickable(onClick = checkUpdates),
+                            headlineContent = { Text(stringResource(R.string.check_updates)) },
+                            supportingContent = { Text(stringResource(R.string.check_updates_hint, version)) },
+                            leadingContent = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                    },
                 )
             }
             item { Credits() }
+        }
+    }
+}
+
+// ---- Actualización ----
+
+/** Aparece arriba del todo cuando GitHub tiene un release más nuevo que el instalado. */
+@Composable
+private fun UpdateCard(update: Release, version: String, onOpen: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = colors.tertiaryContainer,
+        contentColor = colors.onTertiaryContainer,
+        modifier = Modifier.padding(bottom = 12.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, Modifier.size(32.dp))
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(stringResource(R.string.update_title, update.version), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.update_card_body, version), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            FilledTonalButton(onClick = onOpen, modifier = Modifier.padding(top = 16.dp).align(Alignment.End)) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.update_open))
+            }
         }
     }
 }
@@ -526,13 +590,51 @@ private fun SliderItem(
 
 private const val DISABLED_ALPHA = 0.38f
 
+// ---- Líneas visibles ----
+
+/** Cuántas líneas de letra se ven (la actual y las siguientes); la vista previa de la animación lo refleja. */
+@Composable
+private fun LinesItem(selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.FormatListNumbered, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(stringResource(R.string.lines_title), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.lines_hint), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val count = LyricsView.MAX_LINES - LyricsView.MIN_LINES + 1
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+            for (k in 0 until count) {
+                val n = LyricsView.MIN_LINES + k
+                SegmentedButton(
+                    selected = selected == n,
+                    onClick = { onSelect(n) },
+                    shape = SegmentedButtonDefaults.itemShape(index = k, count = count),
+                    enabled = enabled,
+                    icon = {},
+                ) { Text(n.toString(), maxLines = 1) }
+            }
+        }
+    }
+}
+
 // ---- Animación de las letras ----
 
 private val ANIMATIONS = listOf(R.string.anim_scroll, R.string.anim_fade, R.string.anim_zoom, R.string.anim_none)
 
 /** Selector de la animación al cambiar de línea, con una vista previa que usa la misma vista que el bloqueo. */
 @Composable
-private fun AnimationItem(selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+private fun AnimationItem(selected: Int, lines: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -561,7 +663,7 @@ private fun AnimationItem(selected: Int, enabled: Boolean, onSelect: (Int) -> Un
                 ) { Text(stringResource(label), maxLines = 1) }
             }
         }
-        LyricsPreview(selected, Modifier.padding(top = 14.dp))
+        LyricsPreview(selected, lines, Modifier.padding(top = 14.dp))
     }
 }
 
@@ -597,7 +699,7 @@ private fun sampleLyrics(lines: List<String>): Lyrics {
 }
 
 @Composable
-private fun LyricsPreview(animation: Int, modifier: Modifier) {
+private fun LyricsPreview(animation: Int, visible: Int, modifier: Modifier) {
     val lines = stringArrayResource(R.array.sample_lyrics).toList()
     val sample = remember(lines) { sampleLyrics(lines) }
     val loop = SAMPLE_LINE_MS * lines.size
@@ -606,7 +708,8 @@ private fun LyricsPreview(animation: Int, modifier: Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(176.dp)
+            // 176 dp con las 2 líneas de serie; cada siguiente de más ocupa unos 24 dp.
+            .height((128 + 24 * visible).dp)
             .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.verticalGradient(
@@ -625,7 +728,10 @@ private fun LyricsPreview(animation: Int, modifier: Modifier) {
                     setLyrics(sample)
                 }
             },
-            update = { it.setAnimation(animation) },
+            update = {
+                it.setAnimation(animation)
+                it.setLines(visible)
+            },
             modifier = Modifier.fillMaxSize(),
         )
     }

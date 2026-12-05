@@ -872,6 +872,7 @@ final class ArtController {
     private void updateLyrics() {
         if (lyricsView == null) return;
         lyricsView.setAnimation(cfg.lyricsAnim);
+        lyricsView.setLines(cfg.lyricsLines);
         Lyrics l = cfg.lyrics && activeTrack != null ? lyricsByTrack.get(activeTrack) : null;
         lyricsView.setLyrics(l);
         lyricsView.invalidate();
