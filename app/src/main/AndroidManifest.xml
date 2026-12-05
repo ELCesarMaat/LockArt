@@ -9,6 +9,8 @@
 
     <!-- Buscar actualizaciones en GitHub una vez al día y avisar con una notificación. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- JobScheduler lo exige para un trabajo con setRequiredNetworkType; sin él, schedule() lanza SecurityException. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 

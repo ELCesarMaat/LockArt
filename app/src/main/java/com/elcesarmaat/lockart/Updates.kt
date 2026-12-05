@@ -96,17 +96,22 @@ object Updates {
         )
     }
 
-    /** Revisión diaria con red; JobScheduler la mantiene tras reiniciar. */
+    /**
+     * Revisión diaria con red; JobScheduler la mantiene tras reiniciar. Es opcional: si el sistema rechaza el
+     * trabajo, la app abre igual (la revisión al abrirla sigue funcionando).
+     */
     fun schedule(context: Context) {
-        val scheduler = context.getSystemService(JobScheduler::class.java)
-        if (scheduler.getPendingJob(JOB_ID) != null) return
-        scheduler.schedule(
-            JobInfo.Builder(JOB_ID, ComponentName(context, UpdateJob::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(TimeUnit.HOURS.toMillis(24))
-                .setPersisted(true)
-                .build()
-        )
+        runCatching {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            if (scheduler.getPendingJob(JOB_ID) != null) return
+            scheduler.schedule(
+                JobInfo.Builder(JOB_ID, ComponentName(context, UpdateJob::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(TimeUnit.HOURS.toMillis(24))
+                    .setPersisted(true)
+                    .build()
+            )
+        }.onFailure { Log.w("LockArt", "no se pudo programar la revisión de actualizaciones", it) }
     }
 
     /** Un aviso por versión: tocarlo abre su release en GitHub. */
